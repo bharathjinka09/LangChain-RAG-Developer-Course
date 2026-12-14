@@ -22,7 +22,7 @@ class Transformer(BaseModel):
     question:str
     answers:list[Answer]
 
-parser1 = PydanticOutputParser(pydantic_object=Transformer)
+parser = PydanticOutputParser(pydantic_object=Transformer)
 
 llm = ChatOpenAI()
 
@@ -42,14 +42,15 @@ chunks = splitter.split_documents(documents=docs)
 
 embeddings = OpenAIEmbeddings()
 
-vs = FAISS.from_documents(embedding=embeddings,documents=chunks)
+vector_store = FAISS.from_documents(embedding=embeddings,documents=chunks)
 
-retriever = vs.as_retriever(seach_kwargs={'k':5})
+retriever = vector_store.as_retriever(search_kwargs={'k':5})
 
 def join(docs):
-    return{
+    return {
         'context':'\n\n'.join(d.page_content for d in docs)
     }
+
 q_chain = RunnableParallel({
     'question':RunnablePassthrough(),
     'context':retriever | RunnableLambda(join)
@@ -60,7 +61,7 @@ q_chain = RunnableParallel({
 print(res)
 '''
 
-template1 = '''
+template = '''
  You are an AI research assistant helping users understand academic papers.
 
 Use ONLY the information provided in the context below to answer the question.
@@ -87,9 +88,9 @@ When answering:
  
 '''
 
-prompt = PromptTemplate(template=template1,input_variables=['question','context'],partial_variables={'format_instructions':parser1.get_format_instructions()})
+prompt = PromptTemplate(template=template, input_variables=['question','context'],partial_variables={'format_instructions':parser.get_format_instructions()})
 
-chain = q_chain | prompt | llm | parser1
+chain = q_chain | prompt | llm | parser
 
 q = input('Please enter your query : \n\n')
 
